@@ -3,8 +3,6 @@
 name: Screens of the official OpenClaw iPhone app
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
