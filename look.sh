@@ -19,9 +19,10 @@ keep() {
   rm -rf out && git clone -q --depth 1 --branch pictures "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY" out 2>/dev/null || { mkdir out; git -C out init -q -b pictures; git -C out remote add origin "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY"; }
   mkdir -p "out/$look"; cp pictures/* "out/$look/"; git -C out add -A; git -C out -c user.name=screens -c user.email=screens@users.noreply.github.com commit -qm "Pictures, $look, part $part"; git -C out push -q origin pictures || { sleep $((RANDOM % 9 + 2)); return 1; }
 }
-n=0; k=0
+n=0; k=0; have="$(git ls-remote -q --exit-code origin pictures >/dev/null 2>&1 && git fetch -q --depth 1 origin pictures && git ls-tree --name-only FETCH_HEAD "$look/")"
 while IFS='|' read -r name dest menu args <&3; do
   name="$(echo $name)"; [[ -z "$name" || "$name" == \#* ]] && continue
+  grep -q "^$look/$name.jpg$" <<< "$have" && continue # there already
   n=$((n + 1)); [ $((n % of)) -eq "$part" ] || continue
   side=hidden; [ -n "$(echo $menu)" ] && side=visible
   # shellcheck disable=SC2086
