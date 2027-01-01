@@ -1,0 +1,39 @@
+# Opens the official OpenClaw iPhone app, as "Build the official OpenClaw iPhone app" built it, and takes a picture of each screen.
+name: Pictures of each screen
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The run that built the app
+        required: true
+      look:
+        description: light or dark
+        default: light
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  look:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: built
+          path: built
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Take the pictures
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./look.sh ${{ matrix.part }} 4 ${{ inputs.look }}

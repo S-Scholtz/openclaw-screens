@@ -1,0 +1,74 @@
+# name | destination | menu open | OpenClaw's own launch options
+chat | chat | |
+menu | chat | y |
+menu-families | chat | y | --openclaw-session-families-fixture
+menu-states | chat | y | --openclaw-session-states-fixture
+sessions | sessions | |
+sessions-states | sessions | | --openclaw-session-states-fixture
+sessions-families | sessions | | --openclaw-session-families-fixture
+sessions-groups | sessions | | --openclaw-group-controls-fixture
+settings | settings | |
+connection | gateway | |
+automations | cron | |
+automations-long | cron | | --openclaw-info-populated --openclaw-automations-long-list
+files | files | |
+usage | usage | | --openclaw-usage-fixture
+usage-plans | usage | | --openclaw-usage-fixture --openclaw-usage-plans
+activity | activity | |
+systems | systems | |
+workboard | workboard | |
+workshop | skillWorkshop | |
+desktop | desktop | |
+terminal | terminal | |
+new-chat | chat | | --openclaw-empty-chat-fixture
+pills | chat | | --openclaw-activity-fixture --openclaw-activity-fixture-status-marks
+subagents | chat | | --openclaw-activity-fixture --openclaw-subagents-tabs-fixture
+swarm | chat | | --openclaw-swarm-chat-fixture
+goal | chat | | --openclaw-activity-fixture --openclaw-activity-fixture-goal-only --openclaw-goal-controls-fixture
+progress-card | chat | | --openclaw-progress-card-fixture
+progress-bar | chat | | --openclaw-progress-bar-fixture
+pr-links | chat | | --openclaw-pr-links-fixture --openclaw-activity-fixture
+turn | chat | | --openclaw-turn-presentation-fixture
+commands | chat | | --openclaw-command-group-fixture
+single-command | chat | | --openclaw-single-command-fixture
+outcomes | chat | | --openclaw-activity-outcomes-fixture
+failures | chat | | --openclaw-tool-failures-fixture
+running | chat | | --openclaw-tool-run-fixture --openclaw-tool-run-interval-ms 3000
+working | chat | | --openclaw-empty-chat-fixture --openclaw-working-line-fixture
+starting | chat | | --openclaw-hold-initial-chat-run --openclaw-startup-status-fixture
+step-labels | chat | | --openclaw-step-labels-fixture
+reaction-tool | chat | | --openclaw-reaction-tool-fixture
+sent-messages | chat | | --openclaw-sent-messages-fixture
+send-timeout | chat | | --openclaw-send-timeout-fixture
+system-notices | chat | | --openclaw-system-notices-fixture --openclaw-no-reactions-fixture
+restart-notices | chat | | --openclaw-restart-notices-fixture --openclaw-no-reactions-fixture
+receipts | chat | | --openclaw-template-plugin-receipts-fixture --openclaw-no-reactions-fixture
+clawhub | chat | | --openclaw-clawhub-fixture
+resource-tile | chat | | --openclaw-resource-tile-fixture
+question | chat | | --openclaw-empty-chat-fixture --openclaw-protected-question-fixture
+approval | chat | | --openclaw-participant-approval-fixture
+photos | chat | | --openclaw-photo-album-fixture 5
+photos-answer | chat | | --openclaw-photo-album-fixture 5 --openclaw-photo-album-assistant --openclaw-photo-album-captions
+photo-one | chat | | --openclaw-single-photo-fixture
+media | chat | | --openclaw-clock-media-fixture
+reading | chat | | --openclaw-reading-fixture
+session-links | chat | | --openclaw-chat-switch-fixture --openclaw-session-links-fixture
+chat-named | chat | | --openclaw-chat-switch-fixture --openclaw-chat-session agent:main:launch-plan
+child-chat | chat | | --openclaw-activity-fixture --openclaw-native-child-chat-fixture
+shared | chat | | --openclaw-shared-chat-fixture --openclaw-mention-fixture
+people | chat | | --openclaw-shared-chat-fixture --openclaw-open-people-sheet
+share | chat | | --openclaw-shared-chat-fixture --openclaw-open-share-sheet
+share-invite | chat | | --openclaw-shared-chat-fixture --openclaw-open-share-invite
+suggestion | chat | | --openclaw-shared-chat-fixture --openclaw-suggestion-fixture --openclaw-open-suggestion-sheet
+talk | chat | | --openclaw-talk-fixture --openclaw-talk-fixture-live
+voice-note | chat | | --openclaw-voice-note-fixture
+voice-wake | chat | | --openclaw-voice-wake-fixture Plan
+draft | chat | | --openclaw-empty-chat-fixture --openclaw-composer-text Plan
+slash | chat | | --openclaw-slash-catalog-fixture --openclaw-composer-text /
+sign-in | chat | | --openclaw-model-sign-in-fixture ordinary
+sign-in-empty | chat | | --openclaw-model-sign-in-fixture empty
+no-model | chat | | --openclaw-unavailable-model-fixture
+auth-failed | chat | | --openclaw-selected-model-auth-failure-fixture --openclaw-model-sign-in-fixture ordinary
+problem | chat | | --openclaw-root-sheet-fixture connection-problem
+problem-banner | chat | | --openclaw-root-sheet-fixture connection-problem-banner
+notify-help | settings | | --openclaw-screenshot-notification-guidance
