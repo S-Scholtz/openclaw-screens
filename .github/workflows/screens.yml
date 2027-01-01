@@ -1,0 +1,175 @@
+# Runs OpenClaw's own screenshot tests on a GitHub Mac and keeps the pictures.
+# The code comes only from https://github.com/openclaw/openclaw, at one released commit. Nothing is changed or published.
+name: Screens of the official OpenClaw iPhone app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SOURCE_REPO: openclaw/openclaw
+  SOURCE_TAG: v2026.12.26
+  SOURCE_COMMIT: 2272609b4932dfc1bf4c15f21f461d0b8bd059e0
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 300
+    steps:
+      - name: Get OpenClaw at the released commit
+        uses: actions/checkout@v5
+        with:
+          repository: openclaw/openclaw
+          ref: 2272609b4932dfc1bf4c15f21f461d0b8bd059e0
+          persist-credentials: false
+
+      - name: Stop unless it is the official code at that release
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          test "$(git ls-remote "https://github.com/$SOURCE_REPO" "refs/tags/$SOURCE_TAG^{}" | cut -f1)" = "$SOURCE_COMMIT"
+          git remote get-url origin | grep -Eq '^https://github\.com/openclaw/openclaw(\.git)?$'
+          python3 - <<'PY'
+          import json
+          p = json.load(open("package.json"))
+          assert p["name"] == "openclaw" and p["version"] == "2026.12.26", p["version"]
+          assert p["repository"]["url"] == "git+https://github.com/openclaw/openclaw.git"
+          print("Official OpenClaw", p["version"])
+          PY
+
+      - name: Set up Node the way OpenClaw does
+        uses: ./.github/actions/setup-node-env
+        with:
+          node-version: "24.24.0"
+          install-bun: "false"
+          cache-mode: "off"
+
+      - name: Set up Xcode and the tools OpenClaw pins
+        run: |
+          set -euo pipefail
+          source scripts/lib/swift-toolchain.sh
+          select_xcode_toolchain
+          tools="$RUNNER_TEMP/tools"
+          ./scripts/install-xcodegen.sh "$tools"
+          ./scripts/install-swift-tools.sh "$tools"
+          echo "$tools" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rust="$(awk -F '"' '/^channel =/ { print $2; exit }' apps/shared/OpenClawWatchRTC/rust-toolchain.toml)"
+          rustup toolchain install "$rust" --profile minimal --component rust-src
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          df -h /
+
+      - name: Build the app and its screenshot tests
+        run: |
+          set -o pipefail
+          pnpm ios:gen
+          printf 'ARCHS = arm64\nCOMPILER_INDEX_STORE_ENABLE = NO\n' > "$RUNNER_TEMP/one.xcconfig"
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/one.xcconfig"
+          xcodebuild -project apps/ios/OpenClaw.xcodeproj -scheme OpenClawUITests -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- \
+            build-for-testing > "$RUNNER_TEMP/build.log" 2>&1 || { grep -nE 'error:|BUILD FAILED|\*\*' "$RUNNER_TEMP/build.log" | head -60; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+          tail -3 "$RUNNER_TEMP/build.log"
+          cd "$RUNNER_TEMP/dd/Build/Products" && du -sh . && ls
+          tar --exclude='*.swiftmodule' --exclude='*.dSYM' -cf - . | zstd -3 -T0 -o "$RUNNER_TEMP/products.tar.zst"
+          ls -lh "$RUNNER_TEMP/products.tar.zst"
+
+      - name: List the tests in four parts
+        run: |
+          python3 - <<'PY'
+          import re, glob, json, os
+          tests = []
+          for f in sorted(glob.glob("apps/ios/UITests/*.swift")):
+              cls = None
+              base = os.path.basename(f)
+              for line in open(f, errors="replace"):
+                  m = re.match(r"\s*(?:final |@MainActor )*(?:class|extension) (\w+)", line)
+                  if m: cls = m[1]
+                  m = re.match(r"\s*func (test\w+)\(", line)
+                  if m and cls: tests.append((base, cls, m[1]))
+          skip = re.compile("Live|Performance|ShareExtension|QRScanner|SimulatorCapability")
+          tests = [t for t in tests if not skip.search(t[0])]
+          parts = [[] for _ in range(4)]
+          for i, (_, c, t) in enumerate(tests): parts[i % 4].append(f"OpenClawUITests/{c}/{t}")
+          for i, p in enumerate(parts): open(os.environ["RUNNER_TEMP"] + f"/part{i}.txt", "w").write("\n".join(p))
+          print(len(tests), "tests")
+          PY
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: built
+          path: |
+            ${{ runner.temp }}/products.tar.zst
+            ${{ runner.temp }}/part*.txt
+          compression-level: 0
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 3
+
+  screens:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: built
+          path: built
+
+      - name: Run the screenshot tests
+        run: |
+          set -uo pipefail
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          mkdir products && zstd -d -c built/products.tar.zst | tar -xf - -C products
+          run="$(ls products/*.xctestrun | head -1)"
+          udid="$(xcrun simctl list devices available --json | python3 -c 'import json,sys
+          d=[x for l in json.load(sys.stdin)["devices"].values() for x in l if x["isAvailable"] and x["name"].startswith("iPhone")]
+          want=["iPhone 17 Pro","iPhone 18 Pro","iPhone 17"]
+          d.sort(key=lambda x: want.index(x["name"]) if x["name"] in want else 9)
+          print(d[0]["udid"]); print(d[0]["name"], file=sys.stderr)')"
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
+          only=(); while IFS= read -r t || [ -n "$t" ]; do only+=("-only-testing:$t"); done < "built/part${{ matrix.part }}.txt"
+          xcodebuild test-without-building -xctestrun "$run" -destination "id=$udid" \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 240 \
+            -resultBundlePath out.xcresult "${only[@]}" > test.log 2>&1
+          echo "ended with $?"; grep -cE "' passed" test.log; grep -E "' failed" test.log | head -80
+          mkdir -p shots && xcrun xcresulttool export attachments --path out.xcresult --output-path shots
+          ls shots | wc -l; du -sh shots
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          m = json.load(open("shots/manifest.json")); os.makedirs("small", exist_ok=True); seen = {}
+          for t in m:
+              for a in t["attachments"]:
+                  f = "shots/" + a["exportedFileName"]
+                  if not f.lower().endswith((".png", ".jpg", ".jpeg", ".heic")): continue
+                  n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a.get("suggestedHumanReadableName", a["exportedFileName"]))
+                  n = re.sub(r"[^\w.-]+", "-", os.path.splitext(n)[0])
+                  test = re.sub(r"[^\w]+", "", t["testIdentifier"].split("/")[-1])
+                  k = f"{test}--{n}"; seen[k] = seen.get(k, 0) + 1
+                  out = f"small/{k}{'' if seen[k] == 1 else '-' + str(seen[k])}.jpg"
+                  subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "72", "-Z", "1500", f, "--out", out], capture_output=True)
+          print(len(os.listdir("small")), "pictures")
+          PY
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screens-${{ matrix.part }}
+          path: |
+            small
+            test.log
+          retention-days: 14
